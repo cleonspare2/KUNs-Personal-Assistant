@@ -1,2 +1,2 @@
-# Cleons-Personal-Assistant
-Mobile Mini App interface for Cleon's PA
+# KUNs-Personal-Assistant
+Mobile Mini App interface for KUN's PA
