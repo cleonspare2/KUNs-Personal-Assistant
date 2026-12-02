@@ -1,1 +1,559 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+
+  <title>Cleon's PA</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101114;
+      --card: #1b1d22;
+      --text: #f5f5f5;
+      --muted: #9297a2;
+      --accent: #7c9cff;
+      --border: #30333b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 22px 18px calc(105px + env(safe-area-inset-bottom));
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 32px;
+    }
+
+    .brand {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .status {
+      font-size: 11px;
+      color: #9297a2;
+      background: #252830;
+      padding: 7px 11px;
+      border-radius: 20px;
+    }
+
+    h1 {
+      font-size: 29px;
+      margin: 0 0 8px;
+      letter-spacing: -0.8px;
+    }
+
+    .greeting {
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 8px;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 27px;
+      line-height: 1.5;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      padding: 18px;
+    }
+
+    .stat-number {
+      font-size: 30px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .task-card, .settings-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 16px;
+      margin-bottom: 11px;
+    }
+
+    .task-title {
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+      margin-bottom: 8px;
+    }
+
+    .task-meta {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .priority {
+      display: inline-block;
+      margin-top: 9px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      background: #24272e;
+      color: var(--muted);
+    }
+
+    .priority.Urgent { color: #ff8585; }
+    .priority.High { color: #ffbf70; }
+    .priority.Normal { color: #9bb5ff; }
+    .priority.Low { color: #91d6b0; }
+
+    .empty-note {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 25px;
+      line-height: 1.7;
+      padding: 15px;
+    }
+
+    .connection-status {
+      color: var(--muted);
+      text-align: center;
+      font-size: 11px;
+      margin-top: 22px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .refresh-button {
+      width: 100%;
+      padding: 14px;
+      background: #24272e;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 18px;
+      cursor: pointer;
+    }
+
+    .settings-title {
+      font-size: 14px;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+
+    .settings-description {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(25, 27, 32, .97);
+      border-top: 1px solid var(--border);
+      padding: 9px 5px calc(9px + env(safe-area-inset-bottom));
+      z-index: 100;
+      backdrop-filter: blur(15px);
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      padding: 7px 0;
+      min-height: 48px;
+      cursor: pointer;
+    }
+
+    .nav-icon { font-size: 21px; }
+    .nav-item.active { color: var(--accent); }
+
+    .footer {
+      text-align: center;
+      color: #626773;
+      font-size: 10px;
+      margin-top: 35px;
+    }
+
+    @media (min-width: 700px) {
+      body {
+        max-width: 700px;
+        margin: auto;
+      }
+
+      .bottom-nav {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        max-width: 700px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="header">
+    <div class="brand">CLEON'S PA</div>
+    <div class="status" id="onlineStatus">● CONNECTING</div>
+  </header>
+
+  <main>
+
+    <section id="home" class="page active">
+      <div class="greeting">PERSONAL DASHBOARD</div>
+      <h1 id="welcomeHeading">Welcome back.</h1>
+      <div class="subtitle">Your personal productivity space.</div>
+
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-number" id="pendingCount">--</div>
+          <div class="stat-label">Pending tasks</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-number" id="completedCount">--</div>
+          <div class="stat-label">Completed</div>
+        </div>
+      </div>
+
+      <div class="section-title">Upcoming tasks</div>
+      <div id="upcomingTasks">
+        <div class="empty-note">Loading tasks...</div>
+      </div>
+
+      <div id="connectionStatus" class="connection-status">
+        Connecting...
+      </div>
+
+      <button class="refresh-button" onclick="loadDashboard()">
+        ↻ Refresh dashboard
+      </button>
+
+      <div class="footer">CLEON'S PA · PERSONAL ASSISTANT</div>
+    </section>
+
+    <section id="tasks" class="page">
+      <div class="greeting">YOUR PRODUCTIVITY</div>
+      <h1>Tasks</h1>
+      <div class="subtitle">Your pending tasks.</div>
+
+      <div id="allTasks">
+        <div class="empty-note">Loading tasks...</div>
+      </div>
+
+      <button class="refresh-button" onclick="loadDashboard()">
+        ↻ Refresh tasks
+      </button>
+    </section>
+
+    <section id="calendar" class="page">
+      <div class="greeting">PLAN AHEAD</div>
+      <h1>Calendar</h1>
+      <div class="subtitle">Your scheduled tasks and deadlines.</div>
+
+      <div id="calendarTasks">
+        <div class="empty-note">Loading tasks...</div>
+      </div>
+    </section>
+
+    <section id="settings" class="page">
+      <div class="greeting">PERSONALISE YOUR SPACE</div>
+      <h1>Settings</h1>
+      <div class="subtitle">Your assistant preferences.</div>
+
+      <div class="settings-card">
+        <div class="settings-title">Task Categories</div>
+        <div class="settings-description">
+          University, Work, Music, Travel, Finance,
+          Personal, Administration and Other.
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">Reminders</div>
+        <div class="settings-description">
+          Managed by your existing Telegram automation.
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">Timezone</div>
+        <div class="settings-description">Asia/Singapore (GMT+8)</div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">Database connection</div>
+        <div class="settings-description" id="databaseStatus">
+          Checking...
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="navigateTo('home', this)">
+      <span class="nav-icon">⌂</span>
+      <span>Home</span>
+    </button>
+
+    <button class="nav-item" onclick="navigateTo('tasks', this)">
+      <span class="nav-icon">☷</span>
+      <span>Tasks</span>
+    </button>
+
+    <button class="nav-item" onclick="navigateTo('calendar', this)">
+      <span class="nav-icon">▦</span>
+      <span>Calendar</span>
+    </button>
+
+    <button class="nav-item" onclick="navigateTo('settings', this)">
+      <span class="nav-icon">⚙</span>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor("#101114");
+    tg.setBackgroundColor("#101114");
+
+    const API_URL =
+      "https://script.google.com/macros/s/AKfycbyrAgPDkSCtodoUHbyOa_qhVs5RlbmM3WXyUA1lbtTvNcLR33XJLck_AGqhclqw6uCc/exec";
+
+    let requestNumber = 0;
+
+    function navigateTo(pageId, button) {
+      document.querySelectorAll(".page").forEach(page => {
+        page.classList.remove("active");
+      });
+
+      document.getElementById(pageId).classList.add("active");
+
+      document.querySelectorAll(".nav-item").forEach(item => {
+        item.classList.remove("active");
+      });
+
+      button.classList.add("active");
+      window.scrollTo(0, 0);
+    }
+
+    function createTaskCard(task) {
+      const card = document.createElement("div");
+      card.className = "task-card";
+
+      const title = document.createElement("div");
+      title.className = "task-title";
+      title.textContent = task.title;
+
+      const meta = document.createElement("div");
+      meta.className = "task-meta";
+
+      let details = [];
+
+      details.push(task.dueDate ? "Due: " + task.dueDate : "No due date");
+
+      if (task.dueTime) details.push(task.dueTime);
+      if (task.category) details.push(task.category);
+
+      meta.textContent = details.join(" · ");
+
+      const priority = document.createElement("span");
+      const allowedPriorities = ["Urgent", "High", "Normal", "Low"];
+      const priorityName = allowedPriorities.includes(task.priority)
+        ? task.priority
+        : "Normal";
+
+      priority.className = "priority " + priorityName;
+      priority.textContent = priorityName + " priority";
+
+      card.appendChild(title);
+      card.appendChild(meta);
+      card.appendChild(priority);
+
+      return card;
+    }
+
+    function displayTasks(tasks) {
+      const home = document.getElementById("upcomingTasks");
+      const all = document.getElementById("allTasks");
+      const calendar = document.getElementById("calendarTasks");
+
+      home.replaceChildren();
+      all.replaceChildren();
+      calendar.replaceChildren();
+
+      if (!tasks.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-note";
+        empty.textContent = "No pending tasks. You're all caught up!";
+
+        home.appendChild(empty);
+        all.appendChild(empty.cloneNode(true));
+        calendar.appendChild(empty.cloneNode(true));
+        return;
+      }
+
+      tasks.slice(0, 5).forEach(task => {
+        home.appendChild(createTaskCard(task));
+      });
+
+      tasks.forEach(task => {
+        all.appendChild(createTaskCard(task));
+        calendar.appendChild(createTaskCard(task));
+      });
+    }
+
+    function loadDashboard() {
+      const status = document.getElementById("connectionStatus");
+
+      document.getElementById("onlineStatus").textContent = "● CONNECTING";
+      status.textContent = "Connecting to Google Sheets...";
+
+      if (!tg.initData) {
+        status.textContent =
+          "Telegram authentication data is missing. Open through Telegram.";
+
+        document.getElementById("onlineStatus").textContent = "● OFFLINE";
+        return;
+      }
+
+      const currentRequest = ++requestNumber;
+      const callbackName = "paDashboardCallback";
+
+      window[callbackName] = function(response) {
+        if (currentRequest !== requestNumber) return;
+
+        if (!response || !response.success) {
+          showError(response && response.error
+            ? response.error
+            : "Invalid server response.");
+          return;
+        }
+
+        const data = response.data;
+
+        document.getElementById("pendingCount").textContent =
+          data.pendingCount;
+
+        document.getElementById("completedCount").textContent =
+          data.completedCount;
+
+        if (data.firstName) {
+          document.getElementById("welcomeHeading").textContent =
+            "Welcome back, " + data.firstName + ".";
+        }
+
+        displayTasks(data.upcomingTasks || []);
+
+        status.textContent = "Connected to Google Sheets ✓";
+        document.getElementById("databaseStatus").textContent =
+          "Connected successfully ✓";
+
+        document.getElementById("onlineStatus").textContent = "● ONLINE";
+
+        delete window[callbackName];
+      };
+
+      const script = document.createElement("script");
+
+      script.onerror = function() {
+        if (currentRequest !== requestNumber) return;
+        showError("Unable to reach the Apps Script server. Please try again.");
+        delete window[callbackName];
+        script.remove();
+      };
+
+      script.onload = function() {
+        script.remove();
+
+        if (currentRequest === requestNumber &&
+            typeof window[callbackName] !== "function") {
+          // The callback may already have executed and been deleted.
+        }
+      };
+
+      const url = API_URL +
+        "?action=dashboard" +
+        "&callback=" + encodeURIComponent(callbackName) +
+        "&initData=" + encodeURIComponent(tg.initData) +
+        "&request=" + Date.now();
+
+      script.src = url;
+      document.head.appendChild(script);
+    }
+
+    function showError(message) {
+      document.getElementById("connectionStatus").textContent =
+        "Connection failed: " + message;
+
+      document.getElementById("databaseStatus").textContent =
+        "Connection failed.";
+
+      document.getElementById("onlineStatus").textContent = "● ERROR";
+    }
+
+    loadDashboard();
+  </script>
+
+</body>
+</html>
+
