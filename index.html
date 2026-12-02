@@ -148,6 +148,24 @@
     .priority.Normal { color: #9bb5ff; }
     .priority.Low { color: #91d6b0; }
 
+    .restore-button {
+      width: 100%;
+      padding: 11px;
+      margin-top: 14px;
+      border: 1px solid #526b9e;
+      border-radius: 10px;
+      background: #25334d;
+      color: #c7d7ff;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .restore-button:disabled {
+      opacity: .55;
+      cursor: wait;
+    }
+
     .empty-note {
       text-align: center;
       color: var(--muted);
@@ -197,7 +215,7 @@
       left: 0;
       right: 0;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       background: rgba(25, 27, 32, .97);
       border-top: 1px solid var(--border);
       padding: 9px 5px calc(9px + env(safe-area-inset-bottom));
@@ -309,6 +327,30 @@
       <div id="calendarTasks">
         <div class="empty-note">Loading tasks...</div>
       </div>
+
+      <button class="refresh-button" onclick="loadDashboard()">
+        ↻ Refresh calendar
+      </button>
+    </section>
+
+    <section id="archived" class="page">
+      <div class="greeting">YOUR TASK HISTORY</div>
+      <h1>Archived</h1>
+      <div class="subtitle">
+        Completed tasks archived after seven days.
+      </div>
+
+      <div class="section-title" id="archivedCount">
+        Archived tasks
+      </div>
+
+      <div id="archivedTasks">
+        <div class="empty-note">Loading archived tasks...</div>
+      </div>
+
+      <button class="refresh-button" onclick="loadDashboard()">
+        ↻ Refresh archived tasks
+      </button>
     </section>
 
     <section id="settings" class="page">
@@ -328,6 +370,14 @@
         <div class="settings-title">Reminders</div>
         <div class="settings-description">
           Managed by your existing Telegram automation.
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-title">Automatic archiving</div>
+        <div class="settings-description">
+          Completed tasks are archived automatically after seven days.
+          You can restore archived tasks at any time.
         </div>
       </div>
 
@@ -362,6 +412,11 @@
       <span>Calendar</span>
     </button>
 
+    <button class="nav-item" onclick="navigateTo('archived', this)">
+      <span class="nav-icon">▣</span>
+      <span>Archived</span>
+    </button>
+
     <button class="nav-item" onclick="navigateTo('settings', this)">
       <span class="nav-icon">⚙</span>
       <span>Settings</span>
@@ -380,6 +435,7 @@
       "https://script.google.com/macros/s/AKfycbyrAgPDkSCtodoUHbyOa_qhVs5RlbmM3WXyUA1lbtTvNcLR33XJLck_AGqhclqw6uCc/exec";
 
     let requestNumber = 0;
+    let dashboardData = null;
 
     function navigateTo(pageId, button) {
       document.querySelectorAll(".page").forEach(page => {
@@ -432,6 +488,22 @@
       return card;
     }
 
+    function createArchivedCard(task) {
+      const card = createTaskCard(task);
+
+      const restoreButton = document.createElement("button");
+      restoreButton.className = "restore-button";
+      restoreButton.textContent = "♻️ Restore to Pending";
+
+      restoreButton.addEventListener("click", function() {
+        restoreArchivedTask(task.id, restoreButton);
+      });
+
+      card.appendChild(restoreButton);
+
+      return card;
+    }
+
     function displayTasks(tasks) {
       const home = document.getElementById("upcomingTasks");
       const all = document.getElementById("allTasks");
@@ -446,7 +518,7 @@
         empty.className = "empty-note";
         empty.textContent = "No pending tasks. You're all caught up!";
 
-        home.appendChild(empty);
+        home.appendChild(empty.cloneNode(true));
         all.appendChild(empty.cloneNode(true));
         calendar.appendChild(empty.cloneNode(true));
         return;
@@ -459,6 +531,27 @@
       tasks.forEach(task => {
         all.appendChild(createTaskCard(task));
         calendar.appendChild(createTaskCard(task));
+      });
+    }
+
+    function displayArchivedTasks(tasks) {
+      const container = document.getElementById("archivedTasks");
+      const count = document.getElementById("archivedCount");
+
+      container.replaceChildren();
+
+      count.textContent = "Archived tasks · " + tasks.length;
+
+      if (!tasks.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-note";
+        empty.textContent = "No archived tasks. Nothing here yet!";
+        container.appendChild(empty);
+        return;
+      }
+
+      tasks.forEach(task => {
+        container.appendChild(createArchivedCard(task));
       });
     }
 
@@ -482,6 +575,8 @@
       window[callbackName] = function(response) {
         if (currentRequest !== requestNumber) return;
 
+        delete window[callbackName];
+
         if (!response || !response.success) {
           showError(response && response.error
             ? response.error
@@ -490,6 +585,7 @@
         }
 
         const data = response.data;
+        dashboardData = data;
 
         document.getElementById("pendingCount").textContent =
           data.pendingCount;
@@ -503,32 +599,23 @@
         }
 
         displayTasks(data.upcomingTasks || []);
+        displayArchivedTasks(data.archivedTasks || []);
 
         status.textContent = "Connected to Google Sheets ✓";
         document.getElementById("databaseStatus").textContent =
           "Connected successfully ✓";
 
         document.getElementById("onlineStatus").textContent = "● ONLINE";
-
-        delete window[callbackName];
       };
 
       const script = document.createElement("script");
 
       script.onerror = function() {
         if (currentRequest !== requestNumber) return;
-        showError("Unable to reach the Apps Script server. Please try again.");
+
         delete window[callbackName];
+        showError("Unable to reach the Apps Script server. Please try again.");
         script.remove();
-      };
-
-      script.onload = function() {
-        script.remove();
-
-        if (currentRequest === requestNumber &&
-            typeof window[callbackName] !== "function") {
-          // The callback may already have executed and been deleted.
-        }
       };
 
       const url = API_URL +
@@ -538,6 +625,70 @@
         "&request=" + Date.now();
 
       script.src = url;
+      document.head.appendChild(script);
+    }
+
+    function restoreArchivedTask(taskId, button) {
+      if (!tg.initData) {
+        alert("Please open this Mini App through Telegram.");
+        return;
+      }
+
+      const confirmed = confirm(
+        "Restore this task to your Pending tasks?"
+      );
+
+      if (!confirmed) return;
+
+      button.disabled = true;
+      button.textContent = "Restoring...";
+
+      const callbackName =
+        "paRestoreCallback_" + Date.now();
+
+      window[callbackName] = function(response) {
+        delete window[callbackName];
+
+        if (!response || !response.success) {
+          alert(
+            response && response.error
+              ? response.error
+              : response && response.message
+                ? response.message
+                : "Unable to restore task."
+          );
+
+          button.disabled = false;
+          button.textContent = "♻️ Restore to Pending";
+          return;
+        }
+
+        alert("Task restored successfully!");
+
+        loadDashboard();
+      };
+
+      const script = document.createElement("script");
+
+      script.onerror = function() {
+        delete window[callbackName];
+        button.disabled = false;
+        button.textContent = "♻️ Restore to Pending";
+        alert("Unable to reach the server. Please try again.");
+        script.remove();
+      };
+
+      script.onload = function() {
+        script.remove();
+      };
+
+      script.src = API_URL +
+        "?action=restore" +
+        "&callback=" + encodeURIComponent(callbackName) +
+        "&initData=" + encodeURIComponent(tg.initData) +
+        "&taskId=" + encodeURIComponent(taskId) +
+        "&request=" + Date.now();
+
       document.head.appendChild(script);
     }
 
@@ -556,4 +707,3 @@
 
 </body>
 </html>
-
